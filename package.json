@@ -1,0 +1,11 @@
+{
+  "name": "arena-bitva-pyateryh",
+  "version": "1.0.0",
+  "description": "ARENA: Битва Пятерых — браузерная арена для игры с друзьями",
+  "private": true,
+  "scripts": {
+    "start": "node server.js --open",
+    "test": "node tests/sim.test.js"
+  },
+  "engines": { "node": ">=16" }
+}

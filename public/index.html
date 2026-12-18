@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARENA: Битва Пятерых</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚔️</text></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<!-- ============ ГЛАВНОЕ МЕНЮ ============ -->
+<div id="menu" class="screen">
+  <div class="menu-box">
+    <div class="logo">ARENA<small>Битва Пятерых</small></div>
+    <div id="menuHeroes" class="menu-heroes"></div>
+    <label class="name-label">Твоё имя
+      <input id="nameInput" maxlength="16" autocomplete="off" spellcheck="false">
+    </label>
+    <button id="btnOnline" class="btn big gold">⚔ Играть с друзьями</button>
+    <button id="btnOffline" class="btn big blue">🤖 Тренировка с ботами</button>
+    <div id="menuNote" class="note"></div>
+    <div class="controls">
+      <div><b>WASD</b> — бег</div><div><b>Мышь</b> — прицел</div><div><b>ЛКМ</b> — атака (держи)</div>
+      <div><b>Q / E</b> — умения</div><div><b>R / Пробел</b> — ульта</div><div><b>1 2 3</b> — карточки</div>
+      <div><b>Tab</b> — счёт</div><div><b>Enter</b> — чат</div><div><b>M</b> — звук</div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ ЛОББИ ============ -->
+<div id="lobby" class="screen hidden">
+  <div class="lobby-grid">
+    <section class="panel heroes-panel">
+      <h2>Выбери героя</h2>
+      <div id="heroList" class="hero-list"></div>
+      <div id="heroInfo" class="hero-info"></div>
+    </section>
+    <section class="panel side-panel">
+      <h2>Арена <span id="lobbyState" class="tag"></span></h2>
+      <div id="settings" class="settings"></div>
+      <div id="teamPick" class="team-pick hidden">
+        <button data-team="1" class="btn blue small">🔵 За синих</button>
+        <button data-team="2" class="btn red small">🔴 За красных</button>
+      </div>
+      <h3>Игроки <span id="playerCount"></span></h3>
+      <div id="playerList" class="player-list"></div>
+      <button id="btnStart" class="btn big gold">⚔ НАЧАТЬ БОЙ</button>
+      <div id="waitNote" class="note"></div>
+      <div class="chat">
+        <div id="chatLog" class="chat-log"></div>
+        <input id="chatInput" placeholder="Сообщение… (Enter)" maxlength="140" autocomplete="off">
+      </div>
+      <div id="shareBox" class="share"></div>
+    </section>
+  </div>
+  <button id="btnLeave" class="btn small dark leave">← В меню</button>
+</div>
+
+<!-- ============ ИГРОВОЙ HUD ============ -->
+<div id="hud" class="hidden">
+  <div id="topBar"></div>
+  <div id="bossBar" class="hidden"><div class="boss-name">👑 Тёмный Король</div><div class="boss-track"><div class="boss-fill"></div></div></div>
+  <div id="killFeed"></div>
+  <div id="announce"></div>
+  <div id="cardPick" class="hidden"></div>
+  <div id="bottomHud">
+    <div class="portrait"><canvas id="portraitCv" width="96" height="96"></canvas><div id="lvlBadge">1</div></div>
+    <div class="bars">
+      <div class="hero-name-hud" id="heroNameHud"></div>
+      <div id="hpBar" class="bar hp"><div class="fill"></div><div class="shield"></div><span></span></div>
+      <div id="xpBar" class="bar xp"><div class="fill"></div><span></span></div>
+      <div id="buffs"></div>
+    </div>
+    <div id="abilities"></div>
+  </div>
+  <div id="deathScreen" class="hidden"><div class="dead-title">ТЫ ПОГИБ</div><div id="deathInfo"></div></div>
+  <div id="scoreboard" class="hidden"></div>
+  <div id="gameChat"><div id="gameChatLog"></div><input id="gameChatInput" class="hidden" maxlength="140" autocomplete="off" placeholder="Сообщение… (Enter — отправить, Esc — отмена)"></div>
+  <div id="netInfo"></div>
+  <div id="helpHint">Tab — счёт · Enter — чат · M — звук · Esc — меню</div>
+</div>
+
+<!-- ============ МЕНЮ ПАУЗЫ ============ -->
+<div id="escMenu" class="screen hidden">
+  <div class="panel esc-box">
+    <h2>Меню</h2>
+    <button id="btnResume" class="btn big gold">Продолжить</button>
+    <button id="btnSound" class="btn big blue">🔊 Звук: вкл</button>
+    <button id="btnEndMatch" class="btn big red">Завершить матч (для всех)</button>
+    <button id="btnQuit" class="btn big dark">Выйти в главное меню</button>
+  </div>
+</div>
+
+<!-- ============ РЕЗУЛЬТАТЫ ============ -->
+<div id="results" class="screen hidden">
+  <div class="panel results-box">
+    <div id="resTitle" class="res-title"></div>
+    <div id="resSub" class="res-sub"></div>
+    <div class="res-table-wrap"><table id="resTable"></table></div>
+    <button id="btnResLobby" class="btn big gold">В лобби</button>
+    <div id="resNote" class="note"></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script src="js/data.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/room.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/render.js"></script>
+<script src="js/client.js"></script>
+</body>
+</html>
