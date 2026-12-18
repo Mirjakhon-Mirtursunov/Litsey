@@ -6,22 +6,20 @@
 })(typeof self !== 'undefined' ? self : this, function (D, Sim) {
   'use strict';
 
-  const MAX_PLAYERS = 10;
-  const KILL_LIMITS = [5, 10, 15, 20, 25, 30, 40, 50];
-  const TIME_LIMITS = [0, 5, 8, 10, 15, 20];
+  const MAX_PLAYERS = D.MAX_PLAYERS;
+  const WAVE_OPTS = [10, 20, 30, 0];
+  const PREP_OPTS = [30, 45, 60, 90];
 
-  function cleanName(s) {
-    return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
-  }
+  function cleanName(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16); }
   function num(v, a, b) { return (typeof v === 'number' && isFinite(v)) ? Math.max(a, Math.min(b, v)) : 0; }
 
   class Room {
     constructor(send, opts) {
       opts = opts || {};
-      this.send = send;             // (pid, объект-сообщение)
+      this.send = send;
       this.local = !!opts.local;
       this.players = new Map();
-      this.settings = { mode: 'ffa', map: 'random', killLimit: 15, timeLimit: 8, bots: this.local ? 4 : 0, botDiff: 'normal' };
+      this.settings = { map: 'random', difficulty: 'normal', waves: 20, prep: 45, bots: this.local ? 2 : 0, botDiff: 'normal' };
       this.state = 'lobby';
       this.game = null; this.results = null; this.mapId = null;
       this.botSeq = 0;
@@ -32,22 +30,15 @@
     broadcast(msg) { for (const p of this.humans()) this.send(p.pid, msg); }
     sys(text) { this.broadcast({ t: 'chat', sys: 1, x: text }); }
 
-    autoTeam() {
-      const c = { 1: 0, 2: 0 };
-      for (const p of this.players.values()) if (!p.isBot && (p.team === 1 || p.team === 2)) c[p.team]++;
-      return c[1] <= c[2] ? 1 : 2;
-    }
     join(pid, name) {
-      if (this.players.has(pid)) return;
+      if (this.players.has(pid)) return true;
       const humans = this.humans();
       if (humans.length >= MAX_PLAYERS) { this.send(pid, { t: 'full' }); return false; }
       const used = new Set(humans.map(h => h.hero));
       const hero = D.HERO_ORDER.find(h => !used.has(h)) || D.HERO_ORDER[humans.length % D.HERO_ORDER.length];
-      const p = { pid, name: cleanName(name) || ('Игрок ' + (humans.length + 1)), hero, team: 0, isBot: false, host: false, inQ: [], lastIn: 0 };
-      p.team = this.autoTeam();
+      const p = { pid, name: cleanName(name) || ('Игрок ' + (humans.length + 1)), hero, isBot: false, host: false, inQ: [], lastIn: 0 };
       this.players.set(pid, p);
       if (!this.humans().some(h => h.host)) p.host = true;
-      // освобождаем место ботом, если перебор
       this.syncBots();
       this.send(pid, { t: 'welcome', pid, local: this.local });
       this.sys(p.name + ' заходит на арену');
@@ -67,16 +58,18 @@
       this.broadcastLobby();
     }
     syncBots() {
+      // во время матча состав ботов не меняем
+      if (this.state === 'playing') return;
       const humans = this.humans().length;
       const want = Math.max(0, Math.min(this.settings.bots, MAX_PLAYERS - humans));
-      let bots = this.bots();
+      const bots = this.bots();
       while (bots.length > want) { const b = bots.pop(); this.players.delete(b.pid); }
       const usedNames = new Set(bots.map(b => b.name));
       while (bots.length < want) {
         const pid = 'bot' + (++this.botSeq);
         const name = D.BOT_NAMES.find(n => !usedNames.has(n)) || ('Бот ' + this.botSeq);
         usedNames.add(name);
-        const b = { pid, name, hero: D.HERO_ORDER[(Math.random() * D.HERO_ORDER.length) | 0], team: 0, isBot: true, host: false, inQ: [] };
+        const b = { pid, name, hero: D.HERO_ORDER[(Math.random() * D.HERO_ORDER.length) | 0], isBot: true, host: false, inQ: [] };
         this.players.set(pid, b); bots.push(b);
       }
     }
@@ -84,7 +77,7 @@
       return {
         t: 'lobby', state: this.state, settings: this.settings, mapId: this.mapId,
         players: [...this.players.values()].map(p => ({
-          pid: p.pid, name: p.name, hero: p.hero, team: p.team, bot: p.isBot ? 1 : 0, host: p.host ? 1 : 0,
+          pid: p.pid, name: p.name, hero: p.hero, bot: p.isBot ? 1 : 0, host: p.host ? 1 : 0,
           ing: this.game && this.game.heroes.has(p.pid) ? 1 : 0
         }))
       };
@@ -92,40 +85,41 @@
     broadcastLobby() { this.broadcast(this.lobbyMsg()); }
     startMsg(pid) {
       const g = this.game; const u = g.heroes.get(pid);
-      return { t: 'start', mode: g.mode, map: this.mapId, pid, unit: u ? u.id : 0, kl: g.killLimit, tl: g.timeLimit, team: u ? u.team : 0, sb: g.scoreboard() };
+      return { t: 'start', map: this.mapId, pid, unit: u ? u.id : 0, waves: g.totalWaves, diff: g.diffId, sb: g.scoreboard() };
     }
+    hero(pid) { return this.game ? this.game.heroes.get(pid) : null; }
 
     handle(pid, m) {
       const p = this.players.get(pid);
       if (!p || !m || typeof m.t !== 'string') return;
+      const g = this.game;
       switch (m.t) {
         case 'in':
           if (p.inQ.length < 40) p.inQ.push(m);
           break;
-        case 'pick':
-          if (this.game) { const u = this.game.heroes.get(pid); if (u) this.game.pickCard(u, num(m.i, 0, 2) | 0); }
-          break;
+        case 'buy': if (g && typeof m.i === 'string') g.buy(this.hero(pid), m.i); break;
+        case 'craft': if (g && typeof m.i === 'string') g.craft(this.hero(pid), m.i); break;
+        case 'learn': if (g && typeof m.i === 'string') g.learn(this.hero(pid), m.i); break;
+        case 'sell': if (g) g.sell(this.hero(pid), num(m.s, 0, D.INV_SLOTS - 1) | 0); break;
+        case 'use': if (g) g.useItem(this.hero(pid), num(m.s, 0, D.INV_SLOTS - 1) | 0); break;
+        case 'ready': if (g) g.setReady(this.hero(pid), !!m.v); break;
         case 'name': {
-          const n = cleanName(m.name); if (n) { p.name = n; if (this.game) { const u = this.game.heroes.get(pid); if (u) u.name = n; } }
+          const n = cleanName(m.name); if (n) { p.name = n; const u = this.hero(pid); if (u) u.name = n; }
           this.broadcastLobby(); break;
         }
         case 'hero':
-          if (D.HEROES[m.hero]) { p.hero = m.hero; this.broadcastLobby(); }
-          break;
-        case 'team':
-          if (m.team === 1 || m.team === 2) { p.team = m.team; this.broadcastLobby(); }
+          if (D.HEROES[m.hero] && !(g && g.heroes.has(pid))) { p.hero = m.hero; this.broadcastLobby(); }
           break;
         case 'settings': {
           if (!p.host || this.state !== 'lobby' || !m.s) return;
           const s = m.s, S = this.settings;
-          if (D.MODES[s.mode]) S.mode = s.mode;
           if (s.map === 'random' || D.MAPS[s.map]) S.map = s.map;
-          if (KILL_LIMITS.includes(s.killLimit)) S.killLimit = s.killLimit;
-          if (TIME_LIMITS.includes(s.timeLimit)) S.timeLimit = s.timeLimit;
-          if (typeof s.bots === 'number') S.bots = Math.max(0, Math.min(9, s.bots | 0));
+          if (D.DIFFICULTY[s.difficulty]) S.difficulty = s.difficulty;
+          if (WAVE_OPTS.includes(s.waves)) S.waves = s.waves;
+          if (PREP_OPTS.includes(s.prep)) S.prep = s.prep;
+          if (typeof s.bots === 'number') S.bots = Math.max(0, Math.min(MAX_PLAYERS - 1, s.bots | 0));
           if (D.BOT_DIFF[s.botDiff]) S.botDiff = s.botDiff;
           this.syncBots();
-          for (const b of this.bots()) b.hero = b.hero || 'yusufbek';
           this.broadcastLobby();
           break;
         }
@@ -139,11 +133,11 @@
           if (p.host && this.state === 'lobby') this.start();
           break;
         case 'join':
-          if (this.state === 'playing' && this.game && !this.game.heroes.has(pid)) {
-            this.game.addHero({ pid, name: p.name, hero: p.hero, team: p.team, isBot: false });
+          if (this.state === 'playing' && g && !g.heroes.has(pid)) {
+            g.addHero({ pid, name: p.name, hero: p.hero, isBot: false });
             p.inQ = [];
             this.send(pid, this.startMsg(pid));
-            this.sys(p.name + ' врывается в бой!');
+            this.sys(p.name + ' присоединяется к команде!');
             this.broadcastLobby();
           }
           break;
@@ -165,16 +159,9 @@
       const S = this.settings;
       this.syncBots();
       this.mapId = S.map === 'random' ? D.MAP_ORDER[(Math.random() * D.MAP_ORDER.length) | 0] : S.map;
-      const list = [...this.players.values()];
-      if (S.mode === 'teams') {
-        const c = { 1: 0, 2: 0 };
-        for (const p of list) if (!p.isBot) { if (p.team !== 1 && p.team !== 2) p.team = c[1] <= c[2] ? 1 : 2; c[p.team]++; }
-        for (const p of list) if (p.isBot) { p.team = c[1] <= c[2] ? 1 : 2; c[p.team]++; }
-      }
       this.game = new Sim.Game({
-        mode: S.mode, mapId: this.mapId, killLimit: S.killLimit,
-        timeLimit: S.mode === 'survival' ? 0 : S.timeLimit * 60, botDiff: S.botDiff,
-        players: list.map(p => ({ pid: p.pid, name: p.name, hero: p.hero, team: p.team, isBot: p.isBot, botDiff: S.botDiff }))
+        mapId: this.mapId, difficulty: S.difficulty, waves: S.waves, prep: S.prep, botDiff: S.botDiff,
+        players: [...this.players.values()].map(p => ({ pid: p.pid, name: p.name, hero: p.hero, isBot: p.isBot, botDiff: S.botDiff }))
       });
       this.state = 'playing'; this.results = null;
       for (const h of this.humans()) { h.inQ = []; this.send(h.pid, this.startMsg(h.pid)); }
@@ -182,6 +169,7 @@
     }
     toLobby() {
       this.state = 'lobby'; this.game = null; this.results = null;
+      this.syncBots();
       this.broadcast({ t: 'tolobby' });
       this.broadcastLobby();
     }
@@ -221,12 +209,12 @@
         const u = g.heroes.get(p.pid);
         if (!u) continue;
         const msg = Object.assign({ t: 's' }, snap);
-        msg.you = u ? g.youOf(u) : null;
+        msg.you = g.youOf(u);
         if (sb) msg.sb = sb;
         this.send(p.pid, msg);
       }
     }
   }
 
-  return { Room, KILL_LIMITS, TIME_LIMITS, MAX_PLAYERS };
+  return { Room, WAVE_OPTS, PREP_OPTS, MAX_PLAYERS };
 });

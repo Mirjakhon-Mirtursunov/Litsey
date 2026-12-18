@@ -23,8 +23,14 @@
     <div id="menuNote" class="note"></div>
     <div class="controls">
       <div><b>WASD</b> — бег</div><div><b>Мышь</b> — прицел</div><div><b>ЛКМ</b> — атака (держи)</div>
-      <div><b>Q / E</b> — умения</div><div><b>R / Пробел</b> — ульта</div><div><b>1 2 3</b> — карточки</div>
+      <div><b>Q / E</b> — умения</div><div><b>R / Пробел</b> — ульта</div><div><b>1–6</b> — предметы</div>
+      <div><b>B</b> — магазины</div><div><b>T</b> — таланты</div><div><b>G</b> — готов к волне</div>
       <div><b>Tab</b> — счёт</div><div><b>Enter</b> — чат</div><div><b>M</b> — звук</div>
+    </div>
+    <div class="how">
+      🏕 Команда начинает в <b>лагере</b>: покупайте оружие и броню, крафтите легендарные предметы и качайте таланты.
+      ⏳ Время в лагере ограничено — потом всех переносит на <b>арену</b>, где идёт волна монстров.
+      🌊 Отбились — снова в лагерь. Каждая 5-я волна — <b>босс</b>. Павшего друга можно поднять, постояв у его могилы.
     </div>
   </div>
 </div>
@@ -40,10 +46,6 @@
     <section class="panel side-panel">
       <h2>Арена <span id="lobbyState" class="tag"></span></h2>
       <div id="settings" class="settings"></div>
-      <div id="teamPick" class="team-pick hidden">
-        <button data-team="1" class="btn blue small">🔵 За синих</button>
-        <button data-team="2" class="btn red small">🔴 За красных</button>
-      </div>
       <h3>Игроки <span id="playerCount"></span></h3>
       <div id="playerList" class="player-list"></div>
       <button id="btnStart" class="btn big gold">⚔ НАЧАТЬ БОЙ</button>
@@ -64,7 +66,8 @@
   <div id="bossBar" class="hidden"><div class="boss-name">👑 Тёмный Король</div><div class="boss-track"><div class="boss-fill"></div></div></div>
   <div id="killFeed"></div>
   <div id="announce"></div>
-  <div id="cardPick" class="hidden"></div>
+  <div id="campPanel" class="hidden"></div>
+  <div id="readyBox" class="hidden"><button id="btnReady" class="btn gold">✔ Готов к волне (G)</button><div id="readyInfo"></div></div>
   <div id="bottomHud">
     <div class="portrait"><canvas id="portraitCv" width="96" height="96"></canvas><div id="lvlBadge">1</div></div>
     <div class="bars">
@@ -74,12 +77,17 @@
       <div id="buffs"></div>
     </div>
     <div id="abilities"></div>
+    <div class="inv-col">
+      <div id="goldBox">💰 0</div>
+      <div id="invBar"></div>
+      <div id="spBadge" class="hidden"></div>
+    </div>
   </div>
   <div id="deathScreen" class="hidden"><div class="dead-title">ТЫ ПОГИБ</div><div id="deathInfo"></div></div>
   <div id="scoreboard" class="hidden"></div>
   <div id="gameChat"><div id="gameChatLog"></div><input id="gameChatInput" class="hidden" maxlength="140" autocomplete="off" placeholder="Сообщение… (Enter — отправить, Esc — отмена)"></div>
   <div id="netInfo"></div>
-  <div id="helpHint">Tab — счёт · Enter — чат · M — звук · Esc — меню</div>
+  <div id="helpHint">B — магазины · T — таланты · 1–6 — предметы · Tab — счёт · Enter — чат · Esc — меню</div>
 </div>
 
 <!-- ============ МЕНЮ ПАУЗЫ ============ -->
